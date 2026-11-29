@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three bars: China red, global blue, Germany gold -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E5483D" android:pathData="M36,38h36a5,5 0 0 1 0,10h-36a5,5 0 0 1 0,-10z" />
+    <path android:fillColor="#2F6FEB" android:pathData="M40,52h28a5,5 0 0 1 0,10h-28a5,5 0 0 1 0,-10z" />
+    <path android:fillColor="#E8A200" android:pathData="M32,66h44a5,5 0 0 1 0,10h-44a5,5 0 0 1 0,-10z" />
+</vector>

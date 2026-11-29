@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">三地新闻</string>
+    <string name="widget_name">三地要闻</string>
+    <string name="widget_desc">中国、全球、德国各一条要闻</string>
+</resources>

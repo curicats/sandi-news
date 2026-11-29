@@ -1,0 +1,10 @@
+out/
+.model-cache/
+__pycache__/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/*.jks
+android/.kotlin/
+*.apk
