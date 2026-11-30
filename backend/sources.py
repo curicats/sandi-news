@@ -13,12 +13,25 @@ Fields
   gnews   True when the feed is a Google News search limited to that outlet's own site
           (used for outlets such as Reuters and AP that no longer publish public RSS).
 """
+from urllib.parse import quote
+
 
 def gnews(site, lang="en", query="", days=1):
     hl = {"en": ("en-US", "US", "US:en"), "zh": ("zh-CN", "CN", "CN:zh-Hans"), "de": ("de", "DE", "DE:de")}[lang]
     q = (query + " " if query else "") + f"site:{site} when:{days}d"
-    from urllib.parse import quote
     return f"https://news.google.com/rss/search?q={quote(q)}&hl={hl[0]}&gl={hl[1]}&ceid={hl[2]}"
+
+
+def bing(site, lang="en", query=""):
+    setlang = {"en": "en-us", "zh": "zh-hans", "de": "de-de"}[lang]
+    q = (query + " " if query else "") + f"site:{site}"
+    return f"https://www.bing.com/news/search?q={quote(q)}&format=rss&count=50&setlang={setlang}"
+
+
+def search(site, lang="en", query="", days=1):
+    """For outlets without public RSS: Google News search limited to their site, Bing News as fallback
+    (Google News often refuses requests from GitHub's servers)."""
+    return dict(url=gnews(site, lang, query, days), fallback=bing(site, lang, query))
 
 
 SOURCES = [
@@ -26,34 +39,41 @@ SOURCES = [
     dict(id="chinanews", name="中国新闻网", region="cn", lang="zh", tier="state", owner="chinanews", bloc="cn_state",
          url="https://www.chinanews.com.cn/rss/scroll-news.xml"),
     dict(id="people", name="人民网", region="cn", lang="zh", tier="state", owner="peoples_daily", bloc="cn_state",
-         url=gnews("people.com.cn", "zh")),
-    
+         **search("people.com.cn", "zh")),
     dict(id="xinhua", name="新华社", region="cn", lang="zh", tier="wire", owner="xinhua", bloc="cn_state",
-         url=gnews("news.cn", "zh")),
+         **search("news.cn", "zh")),
     dict(id="cctv", name="央视新闻", region="cn", lang="zh", tier="state", owner="cmg", bloc="cn_state",
-         url=gnews("news.cctv.com", "zh")),
+         **search("news.cctv.com", "zh")),
     dict(id="caixin", name="财新", region="cn", lang="zh", tier="market", owner="caixin", bloc="cn_market",
-         url=gnews("caixin.com", "zh")),
+         **search("caixin.com", "zh")),
     dict(id="thepaper", name="澎湃新闻", region="cn", lang="zh", tier="market", owner="thepaper", bloc="cn_market",
-         url=gnews("thepaper.cn", "zh")),
+         **search("thepaper.cn", "zh")),
     dict(id="yicai", name="第一财经", region="cn", lang="zh", tier="market", owner="yicai", bloc="cn_market",
-         url=gnews("yicai.com", "zh")),
+         **search("yicai.com", "zh")),
     dict(id="bbc_zh", name="BBC 中文", region="cn", lang="zh", tier="public", owner="bbc", bloc="intl",
          url="https://feeds.bbci.co.uk/zhongwen/simp/rss.xml"),
     dict(id="dw_zh", name="DW 中文", region="cn", lang="zh", tier="public", owner="dw", bloc="intl",
          url="https://rss.dw.com/rdf/rss-chi-all"),
     dict(id="zaobao", name="联合早报", region="cn", lang="zh", tier="paper", owner="sph", bloc="intl",
-         url=gnews("zaobao.com.sg", "zh")),
+         **search("zaobao.com.sg", "zh")),
+    dict(id="cgtn", name="CGTN", region="cn", lang="en", tier="state", owner="cmg", bloc="cn_state",
+         url="https://www.cgtn.com/subscribe/rss/section/china.xml"),
+    dict(id="rfi_zh", name="RFI 中文", region="cn", lang="zh", tier="public", owner="fmm", bloc="intl",
+         url="https://www.rfi.fr/cn/rss"),
+    dict(id="nyt_zh", name="纽约时报中文网", region="cn", lang="zh", tier="paper", owner="nyt", bloc="intl",
+         url="https://cn.nytimes.com/rss/"),
+    dict(id="scmp", name="南华早报", region="cn", lang="en", tier="paper", owner="scmp", bloc="intl",
+         url="https://www.scmp.com/rss/4/feed"),
     dict(id="reuters_cn", name="Reuters", region="cn", lang="en", tier="wire", owner="reuters", bloc="intl",
-         url=gnews("reuters.com", "en", "China")),
+         **search("reuters.com", "en", "China")),
 
     # ---------------- 全球 ----------------
     dict(id="reuters", name="Reuters", region="gl", lang="en", tier="wire", owner="reuters", bloc="intl",
-         url=gnews("reuters.com/world", "en")),
+         **search("reuters.com/world", "en")),
     dict(id="ap", name="AP", region="gl", lang="en", tier="wire", owner="ap", bloc="intl",
-         url=gnews("apnews.com", "en")),
+         **search("apnews.com", "en")),
     dict(id="afp", name="AFP", region="gl", lang="en", tier="wire", owner="afp", bloc="intl",
-         url=gnews("afp.com", "en")),
+         **search("afp.com", "en")),
     dict(id="bbc", name="BBC", region="gl", lang="en", tier="public", owner="bbc", bloc="intl",
          url="https://feeds.bbci.co.uk/news/world/rss.xml"),
     dict(id="guardian", name="Guardian", region="gl", lang="en", tier="paper", owner="guardian", bloc="intl",
@@ -67,11 +87,11 @@ SOURCES = [
     dict(id="dw_en", name="DW", region="gl", lang="en", tier="public", owner="dw", bloc="intl",
          url="https://rss.dw.com/rdf/rss-en-world"),
     dict(id="nhk", name="NHK World", region="gl", lang="en", tier="public", owner="nhk", bloc="intl",
-         url=gnews("www3.nhk.or.jp/nhkworld", "en")),
+         **search("www3.nhk.or.jp/nhkworld", "en")),
     dict(id="un", name="UN News", region="gl", lang="en", tier="public", owner="un", bloc="intl",
          url="https://news.un.org/feed/subscribe/en/news/all/rss.xml"),
     dict(id="xinhua_en", name="新华社英文", region="gl", lang="en", tier="wire", owner="xinhua", bloc="cn_state",
-         url=gnews("english.news.cn", "en")),
+         **search("english.news.cn", "en")),
 
     # ---------------- 德国 · 欧洲 ----------------
     dict(id="tagesschau", name="tagesschau", region="de", lang="de", tier="public", owner="ard", bloc="de_public",
@@ -99,7 +119,7 @@ SOURCES = [
     dict(id="rbb", name="rbb24", region="de", lang="de", tier="public", owner="ard", bloc="de_public",
          url="https://www.rbb24.de/aktuell/index.xml/feed=rss.xml"),
     dict(id="reuters_de", name="Reuters", region="de", lang="en", tier="wire", owner="reuters", bloc="intl",
-         url=gnews("reuters.com", "en", "Germany")),
+         **search("reuters.com", "en", "Germany")),
     dict(id="euronews_de", name="Euronews", region="de", lang="de", tier="intl", owner="euronews", bloc="intl",
          url="https://de.euronews.com/rss"),
     dict(id="politico_eu", name="Politico EU", region="de", lang="en", tier="paper", owner="politico", bloc="intl",
@@ -109,9 +129,9 @@ SOURCES = [
     dict(id="correctiv", name="Correctiv Faktencheck", region="de", lang="de", tier="factcheck", owner="correctiv", bloc="factcheck",
          url="https://correctiv.org/faktencheck/feed/"),
     dict(id="dpa_fc", name="dpa-Faktencheck", region="de", lang="de", tier="factcheck", owner="dpa", bloc="factcheck",
-         url=gnews("dpa-factchecking.com", "de", days=7)),
+         **search("dpa-factchecking.com", "de", days=7)),
     dict(id="afp_fc", name="AFP Fact Check", region="gl", lang="en", tier="factcheck", owner="afp", bloc="factcheck",
-         url=gnews("factcheck.afp.com", "en", days=7)),
+         **search("factcheck.afp.com", "en", days=7)),
     dict(id="piyao", name="中国互联网联合辟谣平台", region="cn", lang="zh", tier="factcheck", owner="piyao", bloc="factcheck",
-         url=gnews("piyao.org.cn", "zh", days=7)),
+         **search("piyao.org.cn", "zh", days=7)),
 ]

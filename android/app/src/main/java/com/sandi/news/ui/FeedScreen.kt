@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -93,6 +96,21 @@ fun BigTopBar(
     )
 }
 
+/** Double tap on this screen's bottom-bar tab: scroll the list to the top and expand the big title again. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScrollToTopOn(vm: MainViewModel, tab: String, list: LazyListState, bar: TopAppBarScrollBehavior) {
+    LaunchedEffect(tab) {
+        vm.toTop.collect { t ->
+            if (t != tab) return@collect
+            if (list.firstVisibleItemIndex > 12) list.scrollToItem(6)
+            list.animateScrollToItem(0)
+            bar.state.heightOffset = 0f
+            bar.state.contentOffset = 0f
+        }
+    }
+}
+
 fun groupShape(first: Boolean, last: Boolean): Shape = RoundedCornerShape(
     topStart = if (first) 26.dp else 0.dp, topEnd = if (first) 26.dp else 0.dp,
     bottomStart = if (last) 26.dp else 0.dp, bottomEnd = if (last) 26.dp else 0.dp,
@@ -110,6 +128,8 @@ fun FeedScreen(vm: MainViewModel, region: String) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var cat by rememberSaveable(region) { mutableStateOf("全部") }
     var sheet by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    ScrollToTopOn(vm, region, listState, scroll)
 
     val all = remember(data, prefs.disabled, region) { vm.clusters(region) }
     val news = all.filter { it.level != "factcheck" }
@@ -136,7 +156,7 @@ fun FeedScreen(vm: MainViewModel, region: String) {
         },
     ) { pad ->
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.padding(pad).fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                 msg?.let { m -> item { Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { OutlinedNote(m, p.warn) } } }
                 if (region == "de") item { LifeRow(vm) }
                 if (heroes.isNotEmpty() && cat == "全部") item { HeroPager(heroes, prefs.lang) { vm.open(Route.Detail(it)) } }

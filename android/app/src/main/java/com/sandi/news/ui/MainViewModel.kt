@@ -1,6 +1,8 @@
 package com.sandi.news.ui
 
 import android.app.Application
+import android.os.SystemClock
+import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -45,6 +47,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val tab = MutableStateFlow("cn")
     val stack = mutableStateListOf<Route>()
+
+    /** Emits a tab name when that tab should jump back to the top (double tap in the bottom bar). */
+    val toTop = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private var lastTap = 0L
+    private var lastTapTab = ""
+
+    /** Bottom bar tap. Returns true when it was a double tap: list goes to the top and news refreshes. */
+    fun tapTab(k: String): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val double = k == tab.value && k == lastTapTab && now - lastTap < 400
+        tab.value = k
+        lastTapTab = k
+        lastTap = if (double) 0L else now
+        if (double) {
+            toTop.tryEmit(k)
+            if (k != "settings") refresh()
+        }
+        return double
+    }
 
     init {
         viewModelScope.launch {

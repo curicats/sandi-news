@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -157,12 +158,14 @@ fun SavedScreen(vm: MainViewModel) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val items by vm.saved.items.collectAsState()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    ScrollToTopOn(vm, "saved", listState, scroll)
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), containerColor = p.bg,
         contentWindowInsets = WindowInsets(0),
         topBar = { BigTopBar("收藏", "离线可读 · 已保存 ${items.size} 条", scroll) },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (items.isEmpty()) item {
                 Text(
                     "还没有收藏的新闻。\n在新闻详情页点“收藏”就会保存到这里，断网也能看。",
@@ -187,6 +190,8 @@ fun SettingsScreen(vm: MainViewModel) {
     val data by vm.data.collectAsStateWithLifecycle()
     val via by vm.via.collectAsStateWithLifecycle()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    ScrollToTopOn(vm, "settings", listState, scroll)
     val scope = rememberCoroutineScope()
     var models by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var downloading by remember { mutableStateOf<String?>(null) }
@@ -199,7 +204,7 @@ fun SettingsScreen(vm: MainViewModel) {
         contentWindowInsets = WindowInsets(0),
         topBar = { BigTopBar("设置", "三地新闻 1.0", scroll) },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
                 SectionLabel("阅读")
                 Group {

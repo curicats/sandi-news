@@ -18,6 +18,8 @@ import re
 import sys
 import time
 from collections import Counter
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
 import feedparser
@@ -73,20 +75,54 @@ def find_image(e):
     return None
 
 
+def download(url, tries=3):
+    """GET with a short back-off on 429/5xx and network errors."""
+    last = None
+    for i in range(tries):
+        try:
+            req = Request(url, headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,de;q=0.7"})
+            with urlopen(req, timeout=25) as r:
+                return r.read()
+        except HTTPError as ex:
+            last = ex
+            if ex.code not in (429, 500, 502, 503, 504):
+                break
+        except Exception as ex:
+            last = ex
+        time.sleep(2 + 3 * i)
+    raise last
+
+
+def unwrap_bing(link):
+    """Bing News links go through bing.com/news/apiclick.aspx?...&url=<real link>."""
+    if "bing.com/news/apiclick" in link:
+        real = parse_qs(urlparse(link).query).get("url")
+        if real:
+            return real[0]
+    return link
+
+
 def fetch_source(src):
-    started = time.time()
-    try:
-        req = Request(src["url"], headers={"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,de;q=0.7"})
-        with urlopen(req, timeout=25) as r:
-            raw = r.read()
-        feed = feedparser.parse(raw)
-    except Exception as ex:  # network or parse error
-        return src, [], f"{type(ex).__name__}: {ex}"[:160]
+    via, feed, errors = None, None, []
+    for kind, url in (("direct", src["url"]), ("bing", src.get("fallback"))):
+        if not url:
+            continue
+        try:
+            f = feedparser.parse(download(url))
+            if f.entries:
+                feed, via = f, kind
+                break
+            errors.append(f"{kind}: empty feed")
+        except Exception as ex:  # network or parse error
+            errors.append(f"{kind}: {type(ex).__name__}: {ex}"[:120])
+    if feed is None:
+        return src, [], "; ".join(errors)[:200] or "empty feed", None
+    via = "Bing" if via == "bing" else ("Google" if src["url"].startswith("https://news.google.com") else None)
 
     items = []
     for e in feed.entries[:PER_FEED]:
         title = clean(e.get("title"))
-        link = e.get("link")
+        link = unwrap_bing(e.get("link") or "")
         if not title or not link:
             continue
         t = e.get("published_parsed") or e.get("updated_parsed")
@@ -96,7 +132,7 @@ def fetch_source(src):
         if NOW - ts > (FACTCHECK_AGE_H if src["tier"] == "factcheck" else MAX_AGE_H) * 3600:
             continue
         summary = clean(e.get("summary") or e.get("description"), 300)
-        if src.get("url", "").startswith("https://news.google.com"):
+        if via == "Google":
             # Google News titles end with " - Outlet"; its summary is only a link list.
             title = re.sub(r"\s+[-–|]\s+[^-–|]{2,40}$", "", title)
             summary = ""
@@ -106,8 +142,8 @@ def fetch_source(src):
             continue
         items.append(dict(src=src["id"], title=title, summary=summary, url=link, ts=int(ts),
                           image=find_image(e), lang=src["lang"]))
-    err = None if items or feed.entries else (feed.get("bozo_exception") and str(feed.bozo_exception)[:160]) or "empty feed"
-    return src, items, err
+    err = None if items else "no reports in the last 48 hours"
+    return src, items, err, via
 
 
 # ---------------------------------------------------------------- similarity
@@ -350,11 +386,11 @@ def main():
 
     items, health = [], []
     with cf.ThreadPoolExecutor(max_workers=12) as pool:
-        for src, its, err in pool.map(fetch_source, SOURCES):
+        for src, its, err, via in pool.map(fetch_source, SOURCES):
             items.extend(its)
             health.append(dict(id=src["id"], name=src["name"], region=src["region"], tier=src["tier"],
-                               count=len(its), error=err))
-            print(f"{'OK ' if its else 'ERR'} {src['id']:<14} {len(its):>3}  {err or ''}")
+                               count=len(its), error=err, via=via))
+            print(f"{'OK ' if its else 'ERR'} {src['id']:<14} {len(its):>3}  {via or ''} {err or ''}")
 
     # one entry per (outlet, url): Google News and the direct feed may return the same article
     dedup = {}
