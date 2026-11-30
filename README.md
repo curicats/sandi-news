@@ -43,6 +43,36 @@
 3. 打开仓库的 **Actions** 页面，确认 `fetch-news` 已经运行成功（大约 2 分钟）。之后它会每 30 分钟自动运行一次。
 4. 在手机 App 里打开 **设置 › 数据 › GitHub 数据仓库**，填 `你的用户名/sandi-news`，点"保存"。
 
+## 让抓取准时每 30 分钟运行（推荐）
+
+GitHub 自带的定时任务经常被推迟或跳过，新仓库尤其明显（一天可能只跑两三次）。下面用免费的 cron-job.org 每 30 分钟准时通知 GitHub 运行一次。
+
+**第 1 步：在 GitHub 生成令牌（只能触发这个仓库的任务）**
+
+1. 打开 github.com › 右上角头像 › **Settings** › 左侧最下面 **Developer settings** › **Personal access tokens** › **Fine-grained tokens** › **Generate new token**。
+2. **Token name** 填 `cron-job`。**Expiration** 选最长期限，记下到期日，到期前要重新生成。
+3. **Repository access** 选 **Only select repositories**，然后选 `sandi-news`。
+4. **Permissions** › **Repository permissions** › **Actions** 选 **Read and write**，其他权限都不用动。
+5. 点 **Generate token**，复制生成的令牌（以 `github_pat_` 开头）。这个令牌只显示一次。
+
+**第 2 步：在 cron-job.org 建定时任务**
+
+1. 在 cron-job.org 注册一个免费账号并登录，点 **Create cronjob**。
+2. **Title** 随便填，**URL** 填：
+   `https://api.github.com/repos/curicats/sandi-news/actions/workflows/fetch-news.yml/dispatches`
+3. **Execution schedule** 选 **Every 30 minutes**。
+4. 切到 **Advanced** 标签：
+   - **Request method** 选 `POST`
+   - **Headers** 添加四行：
+     - `Accept`: `application/vnd.github+json`
+     - `Authorization`: `Bearer 你的令牌`
+     - `X-GitHub-Api-Version`: `2022-11-28`
+     - `User-Agent`: `cron-job`
+   - **Request body** 填：`{"ref":"main"}`
+5. 保存后点 **Test run**。返回 **204** 就说明成功了，几秒后仓库的 Actions 页面会出现一次新的运行。
+
+令牌只保存在 cron-job.org 上，不要放进仓库或 App 里。GitHub 自带的定时任务保留作为后备，两边同时触发也不会重复运行。
+
 ## 编译 App
 
 ```powershell
